@@ -744,6 +744,11 @@ export function buildCampoMapHtml() {
     window.centerRoute = centerRoute;
     window.resetNorth = resetNorth;
     window.setCampoCompass = resetNorth;
+    window.resizeCampoMap = function () {
+      if (map && map._L && map._L.invalidateSize) {
+        try { map._L.invalidateSize({ animate: false }); } catch (e) {}
+      }
+    };
 
     window.initCampoMap = function () {
       map = new google.maps.Map(document.getElementById('map'), {
@@ -784,6 +789,7 @@ export function buildCampoMapHtml() {
       if (!data || !data.type) return;
       if (data.type === 'recenter') { recenterMe(); return; }
       if (data.type === 'center-route') { centerRoute(); return; }
+      if (data.type === 'resize-map') { window.resizeCampoMap && window.resizeCampoMap(); return; }
       if (data.type === 'compass' || data.type === 'north-up') {
         resetNorth();
         return;
@@ -814,4 +820,8 @@ export function campoMapNorthUpScript() {
 
 export function campoMapCompassScript(_on?: boolean, _heading?: number | null) {
   return campoMapNorthUpScript();
+}
+
+export function campoMapResizeScript() {
+  return `window.resizeCampoMap && window.resizeCampoMap(); true;`;
 }

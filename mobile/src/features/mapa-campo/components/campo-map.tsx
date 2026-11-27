@@ -6,13 +6,14 @@ import {
   campoMapCenterRouteScript,
   campoMapNorthUpScript,
   campoMapRecenterScript,
+  campoMapResizeScript,
   campoMapUpdateScript,
 } from "@/features/mapa-campo/lib/campo-map-html";
 import type { CampoMapPayload, CampoMapPin } from "@/features/mapa-campo/nav-types";
 import type { LatLng } from "@/features/routes/navegacion/types";
 import { theme } from "@/lib/theme";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LayoutAnimation, Platform, StyleSheet, UIManager, View } from "react-native";
+import { Platform, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { SafeMapWebView } from "@/features/map/lib/safe-map-webview";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 
@@ -37,6 +38,12 @@ type CampoMapProps = {
   onSelectPin?: (id: string) => void;
   locateBottom?: number;
 };
+
+/** Cuadrado que cubre el viewport en cualquier rumbo (sin huecos blancos). */
+function coverSide(w: number, h: number) {
+  if (w < 8 || h < 8) return 0;
+  return Math.ceil(Math.hypot(w, h));
+}
 
 export function CampoMap({
   payload,
@@ -80,6 +87,7 @@ export function CampoMap({
   const [following, setFollowing] = useState(false);
   const [northUp, setNorthUp] = useState(true);
   const [mapHeading, setMapHeading] = useState(0);
+  const [box, setBox] = useState({ w: 0, h: 0 });
   const webRef = useRef<WebView>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
 
@@ -103,20 +111,26 @@ export function CampoMap({
     }
   }, [effective.tracking]);
 
-  const swapCam = useCallback((next: boolean) => {
-    setFollowing((prev) => {
-      if (prev === next) return prev;
-      if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
-        UIManager.setLayoutAnimationEnabledExperimental(true);
-      }
-      LayoutAnimation.configureNext({
-        duration: 220,
-        create: { type: "easeInEaseOut", property: "opacity" },
-        update: { type: "easeInEaseOut" },
-        delete: { type: "easeInEaseOut", property: "opacity" },
-      });
-      return next;
+  const onBox = useCallback((event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setBox((prev) => {
+      if (Math.abs(prev.w - width) < 2 && Math.abs(prev.h - height) < 2) return prev;
+      return { w: width, h: height };
     });
+  }, []);
+
+  const cover = coverSide(box.w, box.h);
+  useEffect(() => {
+    if (!cover) return;
+    if (Platform.OS === "web") {
+      frameRef.current?.contentWindow?.postMessage({ type: "resize-map" }, "*");
+      return;
+    }
+    webRef.current?.injectJavaScript(campoMapResizeScript());
+  }, [cover]);
+
+  const swapCam = useCallback((next: boolean) => {
+    setFollowing((prev) => (prev === next ? prev : next));
   }, []);
 
   const recenter = useCallback(() => {
@@ -185,13 +199,16 @@ export function CampoMap({
 
   const tracking = effective.tracking;
   const headingUp = tracking && following && !northUp;
-  const spin = ((mapHeading % 360) + 360) % 360;
-  const fillCorners = spin > 8 && spin < 352;
-  const camSpin = {
-    transform: fillCorners
-      ? [{ rotate: `${-mapHeading}deg` }, { scale: 1.42 }]
-      : [{ rotate: `${-mapHeading}deg` }],
-  };
+  const stage = cover
+    ? {
+        position: "absolute" as const,
+        width: cover,
+        height: cover,
+        left: (box.w - cover) / 2,
+        top: (box.h - cover) / 2,
+        transform: [{ rotate: `${-mapHeading}deg` }],
+      }
+    : styles.camSpin;
   const fabs = (
     <View style={[styles.fabs, { bottom: locateBottom }]} pointerEvents="box-none">
       {tracking ? (
@@ -209,8 +226,8 @@ export function CampoMap({
 
   if (Platform.OS === "web") {
     return (
-      <View style={styles.wrap} collapsable={false}>
-        <View style={[styles.camSpin, camSpin]} collapsable={false}>
+      <View style={styles.wrap} collapsable={false} onLayout={onBox}>
+        <View style={stage} collapsable={false}>
           <iframe
             ref={frameRef}
             title="Mapa de campo"
@@ -228,28 +245,31 @@ export function CampoMap({
   }
 
   return (
-    <View style={styles.wrap} collapsable={false}>
-      <SafeMapWebView
-        ref={webRef}
-        persist
-        androidLayerType="hardware"
-        source={{ html, baseUrl: "https://unpkg.com" }}
-        style={[styles.map, camSpin]}
-        allowFileAccess
-        onMessage={onMessage}
-        onLoadEnd={() => {
-          webRef.current?.injectJavaScript(campoMapUpdateScript(effective));
-        }}
-      />
+    <View style={styles.wrap} collapsable={false} onLayout={onBox}>
+      <View style={stage} collapsable={false}>
+        <SafeMapWebView
+          ref={webRef}
+          persist
+          androidLayerType="hardware"
+          source={{ html, baseUrl: "https://unpkg.com" }}
+          style={styles.map}
+          allowFileAccess
+          onMessage={onMessage}
+          onLoadEnd={() => {
+            webRef.current?.injectJavaScript(campoMapUpdateScript(effective));
+            webRef.current?.injectJavaScript(campoMapResizeScript());
+          }}
+        />
+      </View>
       {fabs}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, minHeight: 0, width: "100%", overflow: "hidden", backgroundColor: theme.colors.cream },
+  wrap: { flex: 1, minHeight: 0, width: "100%", overflow: "hidden", backgroundColor: "#E7EEEB" },
   camSpin: { flex: 1, minHeight: 0, width: "100%" },
-  map: { flex: 1, minHeight: 0, width: "100%", backgroundColor: theme.colors.cream },
+  map: { flex: 1, minHeight: 0, width: "100%", backgroundColor: "#E7EEEB" },
   frame: { width: "100%", height: "100%", borderWidth: 0 } as never,
   fabs: {
     position: "absolute",
