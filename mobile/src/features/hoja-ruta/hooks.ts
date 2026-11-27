@@ -2,28 +2,39 @@ import {
   createHojaRuta,
   fetchCajaDelDia,
   fetchLocalesActivos,
+  fetchPagosDelDia,
   fetchUserPlaca,
 } from "@/features/hoja-ruta/api";
 import { computeTotales, parseNum, toFilaData, toGastoData } from "@/features/hoja-ruta/lib/calc";
 import { newKey, todayIso } from "@/features/hoja-ruta/lib/format";
 import { buildHojaRutaHtml, HOJA_PDF_PAGE } from "@/features/hoja-ruta/lib/pdf";
-import type { GastoForm, LocalOption, LocalVisitaForm } from "@/features/hoja-ruta/types";
+import type {
+  GastoForm,
+  HojaPagoFoto,
+  LocalOption,
+  LocalVisitaForm,
+} from "@/features/hoja-ruta/types";
 import { useAuth } from "@/providers/auth-provider";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, InteractionManager, Platform } from "react-native";
 
+function moneyOrEmpty(value?: number | null) {
+  if (value == null) return "";
+  return value % 1 === 0 ? String(value) : String(value);
+}
+
 function emptyFila(local: LocalOption): LocalVisitaForm {
   return {
     key: newKey("local"),
     local,
     galones: "",
-    galonesPrecio: "",
-    baldes: "",
-    baldesPrecio: "",
+    galonesPrecio: moneyOrEmpty(local.precioGalonera),
+    baldes: moneyOrEmpty(local.cantidadBaldesVacios),
+    baldesPrecio: moneyOrEmpty(local.precioBalde18),
     litros: "",
-    litrosPrecio: "",
+    litrosPrecio: moneyOrEmpty(local.precioLitro),
   };
 }
 
@@ -43,6 +54,7 @@ export function useHojaRutaScreen() {
   const [caja, setCaja] = useState("");
   const [filas, setFilas] = useState<LocalVisitaForm[]>([]);
   const [gastos, setGastos] = useState<GastoForm[]>([]);
+  const [pagos, setPagos] = useState<HojaPagoFoto[]>([]);
   const [locales, setLocales] = useState<LocalOption[]>([]);
   /** Solo bloquea el shell inicial (placa/caja). Los locales van aparte. */
   const [loading, setLoading] = useState(true);
@@ -58,6 +70,11 @@ export function useHojaRutaScreen() {
 
   const totales = useMemo(() => computeTotales(filas, gastos, caja), [filas, gastos, caja]);
   const selectedIds = useMemo(() => new Set(filas.map((f) => f.local.id)), [filas]);
+
+  const loadPagos = useCallback(async (day: string) => {
+    const items = await fetchPagosDelDia(day).catch(() => [] as HojaPagoFoto[]);
+    setPagos(items);
+  }, []);
 
   const precargarCaja = useCallback(async (day: string, forceEmpty = false) => {
     const monto = await fetchCajaDelDia(day).catch(() => 0);
@@ -90,6 +107,7 @@ export function useHojaRutaScreen() {
         const [userPlaca] = await Promise.all([
           fetchUserPlaca(user.id),
           precargarCaja(fecha),
+          loadPagos(fecha),
         ]);
         setPlaca(userPlaca);
       } catch (err) {
@@ -109,7 +127,7 @@ export function useHojaRutaScreen() {
         void loadLocales(false);
       });
     },
-    [user, fecha, precargarCaja, loadLocales],
+    [user, fecha, precargarCaja, loadPagos, loadLocales],
   );
 
   useEffect(() => {
@@ -131,9 +149,9 @@ export function useHojaRutaScreen() {
     async (next: string) => {
       setFecha(next);
       setCaja("");
-      await precargarCaja(next, true);
+      await Promise.all([precargarCaja(next, true), loadPagos(next)]);
     },
-    [precargarCaja],
+    [precargarCaja, loadPagos],
   );
 
   const addLocal = useCallback((local: LocalOption) => {
@@ -184,9 +202,10 @@ export function useHojaRutaScreen() {
     setCaja("");
     setFilas([]);
     setGastos([]);
+    setPagos([]);
     setExpandedKey(null);
-    await precargarCaja(day, true);
-  }, [precargarCaja]);
+    await Promise.all([precargarCaja(day, true), loadPagos(day)]);
+  }, [precargarCaja, loadPagos]);
 
   const clearAll = useCallback(() => {
     Alert.alert("Limpiar hoja", "¿Borrar locales, gastos y caja?", [
@@ -213,6 +232,7 @@ export function useHojaRutaScreen() {
         caja: cajaNum,
         filas: filas.map(toFilaData),
         gastos: gastos.map(toGastoData),
+        pagos,
       };
 
       try {
@@ -264,6 +284,7 @@ export function useHojaRutaScreen() {
     fecha,
     filas,
     gastos,
+    pagos,
     totales,
     resetForm,
   ]);
@@ -277,6 +298,7 @@ export function useHojaRutaScreen() {
     caja,
     filas,
     gastos,
+    pagos,
     locales,
     selectedIds,
     totales,

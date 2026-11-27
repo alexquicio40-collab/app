@@ -70,7 +70,12 @@ export function CertificadoHistorialCard({
             {item.localNombre}
           </Text>
           <Text style={styles.meta} numberOfLines={1}>
-            {[item.codigoRegistro.trim() || null, formatFechaHora(item.createdAt), item.usuarioNombre.trim() || null]
+            {[
+              item.codigoRegistro.trim() || null,
+              item.numeroGuia.trim() ? `Guía ${item.numeroGuia.trim()}` : null,
+              formatFechaHora(item.createdAt),
+              item.usuarioNombre.trim() || null,
+            ]
               .filter(Boolean)
               .join(" · ")}
           </Text>

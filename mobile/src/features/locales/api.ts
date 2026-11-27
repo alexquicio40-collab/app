@@ -116,7 +116,8 @@ export function parseLocalList(row: UnknownRecord): LocalItem | null {
     archivoCertificado: null,
     activo: row.activo == null ? true : bool(row.activo),
     tipoEnvase: "",
-    cantidadEnvases: null,
+    cantidadEnvases: num(row.cantidad_envases),
+    cantidadBaldesVacios: num(row.cantidad_baldes_vacios),
     cantidadBidonesAzules: null,
     cantidadBidonesBlancos: null,
     bidonReal: null,
@@ -171,6 +172,7 @@ export function parseLocal(
     activo: row.activo == null ? true : bool(row.activo),
     tipoEnvase: text(row.tipo_envase),
     cantidadEnvases: num(row.cantidad_envases),
+    cantidadBaldesVacios: num(row.cantidad_baldes_vacios),
     cantidadBidonesAzules: num(row.cantidad_bidones_azules),
     cantidadBidonesBlancos: num(row.cantidad_bidones_blancos),
     bidonReal: num(row.bidon_real),
@@ -217,6 +219,7 @@ function toBody(input: LocalFormInput) {
       : null,
     tipo_envase: input.tipoEnvase || null,
     cantidad_envases: input.cantidadEnvases ?? null,
+    cantidad_baldes_vacios: input.cantidadBaldesVacios ?? null,
     cantidad_bidones_azules: input.cantidadBidonesAzules ?? null,
     cantidad_bidones_blancos: input.cantidadBidonesBlancos ?? null,
     bidon_real: input.bidonReal ?? null,
@@ -226,7 +229,6 @@ function toBody(input: LocalFormInput) {
     precio_balde_18: input.precioBalde18 ?? input.precioBalde ?? null,
     precio_balde_20: input.precioBalde20 ?? null,
     precio_galonera: input.precioGalonera ?? null,
-    force: input.force ? 1 : undefined,
     operadores_ven_precio: input.operadoresVenPrecio ? 1 : 0,
     operadores_ven_telefono: input.operadoresVenTelefono === false ? 0 : 1,
     metodos_pago_ids: input.metodosPagoIds ?? [],
@@ -360,6 +362,10 @@ export type LocalLiteOption = {
   nombre: string;
   direccion: string;
   asesorBioClim: string;
+  cantidadBaldesVacios: number | null;
+  precioLitro: number | null;
+  precioBalde18: number | null;
+  precioGalonera: number | null;
 };
 
 type LocalLiteCached = LocalLiteOption & { activo: boolean };
@@ -389,12 +395,7 @@ export async function fetchLocalesLite(opts?: {
   ) {
     const cached = localesLiteCache.items;
     const rows = opts?.onlyActivos ? cached.filter((item) => item.activo) : cached;
-    return rows.map(({ id, nombre, direccion, asesorBioClim }) => ({
-      id,
-      nombre,
-      direccion,
-      asesorBioClim,
-    }));
+    return rows.map(toLiteOption);
   }
 
   const payload = await api<unknown>("/api/locales?fotos=0");
@@ -407,6 +408,12 @@ export async function fetchLocalesLite(opts?: {
         nombre: text(row.nombre, row.local_nombre) || `Local ${id}`,
         direccion: text(row.direccion, row.local_direccion),
         asesorBioClim: text(row.asesor_bio_clim),
+        cantidadBaldesVacios: num(row.cantidad_baldes_vacios),
+        precioLitro: parseMoney(row.precio_litro ?? row.precioLitro),
+        precioBalde18: parseMoney(
+          row.precio_balde_18 ?? row.precioBalde18 ?? row.precio_balde ?? row.precioBalde,
+        ),
+        precioGalonera: parseMoney(row.precio_galonera ?? row.precioGalonera),
         activo: row.activo == null ? true : bool(row.activo),
       };
     })
@@ -415,20 +422,31 @@ export async function fetchLocalesLite(opts?: {
 
   localesLiteCache = { at: Date.now(), items };
   const rows = opts?.onlyActivos ? items.filter((item) => item.activo) : items;
-  return rows.map(({ id, nombre, direccion, asesorBioClim }) => ({
-    id,
-    nombre,
-    direccion,
-    asesorBioClim,
-  }));
+  return rows.map(toLiteOption);
 }
 
-export async function fetchLocalesDuplicados(nombre: string): Promise<LocalDuplicado[]> {
+function toLiteOption(item: LocalLiteOption): LocalLiteOption {
+  return {
+    id: item.id,
+    nombre: item.nombre,
+    direccion: item.direccion,
+    asesorBioClim: item.asesorBioClim,
+    cantidadBaldesVacios: item.cantidadBaldesVacios,
+    precioLitro: item.precioLitro,
+    precioBalde18: item.precioBalde18,
+    precioGalonera: item.precioGalonera,
+  };
+}
+
+export async function fetchLocalesDuplicados(
+  nombre: string,
+  exceptId?: string,
+): Promise<LocalDuplicado[]> {
   const needle = nombre.trim();
   if (!needle) return [];
-  const payload = await api<UnknownRecord>(
-    `/api/locales/duplicados?nombre=${encodeURIComponent(needle)}`,
-  );
+  const qs = new URLSearchParams({ nombre: needle });
+  if (exceptId) qs.set("except_id", exceptId);
+  const payload = await api<UnknownRecord>(`/api/locales/duplicados?${qs.toString()}`);
   const rows = Array.isArray(payload.duplicados) ? payload.duplicados : [];
   return rows.filter(isRecord).map((row) => ({
     id: text(row.id),

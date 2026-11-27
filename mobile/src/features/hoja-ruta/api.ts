@@ -1,5 +1,5 @@
 import { fetchLocalesLite } from "@/features/locales/api";
-import { api } from "@/lib/api";
+import { api, getApiBaseUrl } from "@/lib/api";
 import { createListStore, fetchLive } from "@/lib/fast-data";
 import { dia, hojaFecha } from "@/lib/fecha-lima";
 import type {
@@ -7,6 +7,7 @@ import type {
   HistorialFilters,
   HojaHistorialDetail,
   HojaHistorialItem,
+  HojaPagoFoto,
   HojaRutaFilaData,
   HojaRutaGastoData,
   HojaRutaPayloadData,
@@ -101,6 +102,22 @@ function parseGastoData(row: UnknownRecord): HojaRutaGastoData {
   };
 }
 
+function resolvePagoUri(path: string) {
+  if (/^https?:\/\//i.test(path)) return path;
+  const base = getApiBaseUrl();
+  return `${base}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+function parsePagoFoto(row: UnknownRecord): HojaPagoFoto | null {
+  const uri = text(row.uri, row.url, row.ruta_archivo, row.rutaArchivo);
+  if (!uri) return null;
+  return {
+    id: text(row.id) || uri,
+    localNombre: text(row.localNombre, row.local_nombre) || "Local",
+    uri: resolvePagoUri(uri),
+  };
+}
+
 function parsePayloadData(raw: unknown, createdAt?: string | null): HojaRutaPayloadData | null {
   let data = raw;
   if (typeof raw === "string") {
@@ -113,6 +130,9 @@ function parsePayloadData(raw: unknown, createdAt?: string | null): HojaRutaPayl
   if (!isRecord(data)) return null;
   const filas = Array.isArray(data.filas) ? data.filas.filter(isRecord).map(parseFilaData) : [];
   const gastos = Array.isArray(data.gastos) ? data.gastos.filter(isRecord).map(parseGastoData) : [];
+  const pagos = Array.isArray(data.pagos)
+    ? data.pagos.filter(isRecord).map(parsePagoFoto).filter((item): item is HojaPagoFoto => Boolean(item))
+    : [];
   return {
     chofer: text(data.chofer),
     operadorAcompanante: text(data.operadorAcompanante, data.operador_acompanante),
@@ -121,12 +141,22 @@ function parsePayloadData(raw: unknown, createdAt?: string | null): HojaRutaPayl
     caja: num(data.caja),
     filas,
     gastos,
+    pagos,
   };
 }
 
 /** Activos only + cache compartida con Asignar / otras pantallas. */
 export async function fetchLocalesActivos(opts?: { force?: boolean }): Promise<LocalOption[]> {
-  return fetchLocalesLite({ force: opts?.force, onlyActivos: true });
+  const rows = await fetchLocalesLite({ force: opts?.force, onlyActivos: true });
+  return rows.map((item) => ({
+    id: item.id,
+    nombre: item.nombre,
+    direccion: item.direccion,
+    cantidadBaldesVacios: item.cantidadBaldesVacios,
+    precioLitro: item.precioLitro,
+    precioBalde18: item.precioBalde18,
+    precioGalonera: item.precioGalonera,
+  }));
 }
 
 export async function fetchUserPlaca(userId: number | string): Promise<string> {
@@ -138,6 +168,15 @@ export async function fetchUserPlaca(userId: number | string): Promise<string> {
 }
 
 export { fetchCajaDelDia } from "@/features/caja-diaria/api";
+
+export async function fetchPagosDelDia(fecha: string): Promise<HojaPagoFoto[]> {
+  const payload = await fetchLive<unknown>(
+    `/api/hojas-ruta/pagos-del-dia${qs({ fecha: dia(fecha) })}`,
+  ).catch(() => null);
+  return asRows(payload, "pagos")
+    .map(parsePagoFoto)
+    .filter((item): item is HojaPagoFoto => Boolean(item));
+}
 
 export async function createHojaRuta(input: CreateHojaRutaInput): Promise<{ id: string }> {
   const payload = await api<{ id?: number | string; success?: boolean }>("/api/hojas-ruta", {

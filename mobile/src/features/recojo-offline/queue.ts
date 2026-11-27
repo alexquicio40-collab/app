@@ -32,12 +32,18 @@ export async function enqueueRecojo(item: {
       type: item.input.fotoMercaderia.mimeType || "image/jpeg",
     });
   }
-  if (item.input.fotoPago?.uri) {
+  const pagos = item.input.fotosPago?.length
+    ? item.input.fotosPago
+    : item.input.fotoPago
+      ? [item.input.fotoPago]
+      : [];
+  for (const foto of pagos) {
+    if (!foto?.uri) continue;
     files.push({
-      field: "foto_pago",
-      uri: item.input.fotoPago.uri,
-      name: item.input.fotoPago.name,
-      type: item.input.fotoPago.mimeType || "image/jpeg",
+      field: "fotos_pago",
+      uri: foto.uri,
+      name: foto.name,
+      type: foto.mimeType || "image/jpeg",
     });
   }
   await enqueueUpload({
@@ -51,6 +57,7 @@ export async function enqueueRecojo(item: {
         Math.max(0, Math.floor(item.input.cantidadGalonerasVacias) || 0),
       ),
       observaciones: item.input.observaciones.trim(),
+      numero_guia_retiro: item.input.numeroGuiaRetiro?.trim() ?? "",
     },
     files,
   });

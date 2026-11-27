@@ -121,10 +121,16 @@ export async function finalizarRuta(
     String(Math.max(0, Math.floor(input.cantidadGalonerasVacias) || 0)),
   );
   form.append("observaciones", input.observaciones.trim());
+  if (input.numeroGuiaRetiro.trim()) {
+    form.append("numero_guia_retiro", input.numeroGuiaRetiro.trim());
+  }
   if (input.firma.trim()) form.append("firma", input.firma.trim());
   await appendFoto(form, "foto_guia", input.fotoGuia);
   await appendFoto(form, "foto_mercaderia", input.fotoMercaderia);
-  await appendFoto(form, "foto_pago", input.fotoPago);
+  const pagos = input.fotosPago.length ? input.fotosPago : input.fotoPago ? [input.fotoPago] : [];
+  for (const foto of pagos) {
+    await appendFoto(form, "fotos_pago", foto);
+  }
 
   return apiUpload<{ success?: boolean; message?: string }>(`/api/rutas/${rutaId}/finalizar`, form, {
     onProgress,

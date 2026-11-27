@@ -48,15 +48,17 @@ function notify(message: string) {
   else Alert.alert("Atención", message);
 }
 
-function emptyForm(): FinalizarRutaInput {
+function emptyForm(route?: RouteItem | null): FinalizarRutaInput {
   return {
     cantidadLitraje: 0,
-    cantidadBaldesVacios: 0,
+    cantidadBaldesVacios: route?.cantidadBaldesVaciosLocal ?? 0,
     cantidadGalonerasVacias: 0,
     observaciones: "",
     fotoGuia: null,
     fotoMercaderia: null,
     fotoPago: null,
+    fotosPago: [],
+    numeroGuiaRetiro: route?.numeroGuiaRetiro ?? "",
     firma: "",
   };
 }
@@ -76,7 +78,7 @@ export function FinalizarRutaSheet({
 
   useEffect(() => {
     if (!open) return;
-    setForm(emptyForm());
+    setForm(emptyForm(route));
     setErrors({});
   }, [open, route?.id]);
 
@@ -142,12 +144,23 @@ export function FinalizarRutaSheet({
       mimeType: asset.mimeType || "image/jpeg",
       bytes: asset.fileSize ?? null,
     };
+    if (field === "fotoPago") {
+      setForm((prev) => ({
+        ...prev,
+        fotoPago: prev.fotosPago.length ? prev.fotoPago : foto,
+        fotosPago: [...prev.fotosPago, foto].slice(0, 8),
+      }));
+      setErrors((prev) => ({ ...prev, fotoPago: undefined }));
+      return;
+    }
     setForm((prev) => ({ ...prev, [field]: foto }));
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
 
   const submit = async () => {
-    const result = validateFinalizarRuta(form, config);
+    const result = validateFinalizarRuta(form, config, {
+      requiereNumeroGuia: Boolean(route.necesitaCertificacion),
+    });
     setErrors(result.errors);
     if (!result.ok) {
       if (result.missing.length) {
@@ -239,12 +252,36 @@ export function FinalizarRutaSheet({
               </View>
             ) : null}
 
+            <View style={styles.section}>
+              <FieldLabel>
+                {route.necesitaCertificacion ? "N.° de guía de retiro *" : "N.° de guía de retiro"}
+              </FieldLabel>
+              <TextField
+                value={form.numeroGuiaRetiro}
+                onChangeText={(numeroGuiaRetiro) => {
+                  setForm((prev) => ({ ...prev, numeroGuiaRetiro }));
+                  if (errors.numeroGuiaRetiro) {
+                    setErrors((prev) => ({ ...prev, numeroGuiaRetiro: undefined }));
+                  }
+                }}
+                placeholder="Ej: 001-000123"
+              />
+              {errors.numeroGuiaRetiro ? (
+                <Text style={styles.fieldError}>{errors.numeroGuiaRetiro}</Text>
+              ) : null}
+            </View>
+
             <PagoPhotoCard
               metodos={route.metodosPago.map((item) => item.nombre)}
-              foto={form.fotoPago}
+              fotos={form.fotosPago}
               error={errors.fotoPago}
               onPick={() => void pickPhoto("fotoPago")}
-              onRemove={() => setForm((prev) => ({ ...prev, fotoPago: null }))}
+              onRemove={(index) =>
+                setForm((prev) => {
+                  const fotosPago = prev.fotosPago.filter((_, i) => i !== index);
+                  return { ...prev, fotosPago, fotoPago: fotosPago[0] ?? null };
+                })
+              }
             />
 
             {showPhotos ? (
@@ -308,7 +345,10 @@ export function FinalizarRutaSheet({
             fotos={[
               form.fotoGuia ? { label: "Guía", bytes: form.fotoGuia.bytes } : null,
               form.fotoMercaderia ? { label: "Mercadería", bytes: form.fotoMercaderia.bytes } : null,
-              form.fotoPago ? { label: "Pago", bytes: form.fotoPago.bytes } : null,
+              ...form.fotosPago.map((foto, index) => ({
+                label: `Pago ${index + 1}`,
+                bytes: foto.bytes,
+              })),
             ].filter((item): item is FotoLine => Boolean(item))}
             upload={upload}
           />
@@ -391,16 +431,16 @@ function QtyField({
 
 function PagoPhotoCard({
   metodos,
-  foto,
+  fotos,
   error,
   onPick,
   onRemove,
 }: {
   metodos: string[];
-  foto: PendingFoto | null;
+  fotos: PendingFoto[];
   error?: string;
   onPick: () => void;
-  onRemove: () => void;
+  onRemove: (index: number) => void;
 }) {
   return (
     <View style={styles.pagoCard}>
@@ -409,9 +449,10 @@ function PagoPhotoCard({
           <Text style={styles.pagoMarkText}>S/</Text>
         </View>
         <View style={styles.pagoCopy}>
-          <Text style={styles.pagoTitle}>Foto del pago</Text>
+          <Text style={styles.pagoTitle}>Pagos realizados</Text>
           <Text style={styles.pagoSub}>
-            Voucher, Yape, transferencia o efectivo. Queda guardado en la visita.
+            Una foto por cada pago (Yape, transferencia, efectivo). Van a la visita y a la hoja de
+            ruta.
           </Text>
         </View>
       </View>
@@ -424,22 +465,25 @@ function PagoPhotoCard({
           ))}
         </View>
       ) : null}
-      {foto ? (
-        <View style={styles.pagoPreview}>
+      {fotos.map((foto, index) => (
+        <View key={foto.key} style={styles.pagoPreview}>
           <Image source={{ uri: foto.uri }} style={styles.pagoImg} />
           <View style={styles.pagoPreviewBar}>
-            <Text style={styles.pagoReady}>Listo para enviar</Text>
-            <Pressable onPress={onRemove} style={styles.pagoRemove}>
+            <Text style={styles.pagoReady}>Pago {index + 1}</Text>
+            <Pressable onPress={() => onRemove(index)} style={styles.pagoRemove}>
               <Text style={styles.pagoRemoveText}>Quitar</Text>
             </Pressable>
           </View>
         </View>
-      ) : (
+      ))}
+      {fotos.length < 8 ? (
         <Pressable onPress={onPick} style={[styles.pagoBtn, error ? styles.photoBtnErr : null]}>
-          <Text style={styles.pagoBtnKicker}>Opcional</Text>
-          <Text style={styles.pagoBtnText}>Tomar o elegir foto</Text>
+          <Text style={styles.pagoBtnKicker}>{fotos.length ? "Otra foto" : "Opcional"}</Text>
+          <Text style={styles.pagoBtnText}>
+            {fotos.length ? "Agregar otra foto de pago" : "Tomar o elegir foto"}
+          </Text>
         </Pressable>
-      )}
+      ) : null}
       {error ? <Text style={styles.fieldError}>{error}</Text> : null}
     </View>
   );

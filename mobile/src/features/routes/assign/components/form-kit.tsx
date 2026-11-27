@@ -86,6 +86,8 @@ export function TextField({
   keyboardType,
   maxLength,
   secureTextEntry,
+  onBlur,
+  error,
 }: {
   value: string;
   onChangeText: (value: string) => void;
@@ -94,18 +96,21 @@ export function TextField({
   keyboardType?: "default" | "number-pad" | "phone-pad" | "email-address" | "numeric";
   maxLength?: number;
   secureTextEntry?: boolean;
+  onBlur?: () => void;
+  error?: boolean;
 }) {
   return (
     <TextInput
       value={value}
       onChangeText={onChangeText}
+      onBlur={onBlur}
       placeholder={placeholder}
       placeholderTextColor={theme.colors.muted}
       multiline={multiline}
       keyboardType={keyboardType}
       maxLength={maxLength}
       secureTextEntry={secureTextEntry}
-      style={[styles.input, multiline ? styles.inputMulti : null]}
+      style={[styles.input, multiline ? styles.inputMulti : null, error ? styles.inputError : null]}
     />
   );
 }
@@ -334,6 +339,10 @@ const styles = StyleSheet.create({
     minHeight: 72,
     paddingTop: 8,
     textAlignVertical: "top",
+  },
+  inputError: {
+    borderColor: theme.colors.danger,
+    backgroundColor: theme.colors.dangerSoft,
   },
   select: {
     justifyContent: "center",

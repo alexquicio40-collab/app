@@ -1,8 +1,11 @@
 import { LocalEnvaseFields } from "@/features/locales/components/local-envase-fields";
+import { LocalNombreDuplicadoModal } from "@/features/locales/components/local-nombre-duplicado-modal";
 import { LocalPreciosFields } from "@/features/locales/components/local-precios-fields";
 import { LocalFotosField } from "@/features/locales/components/local-fotos-field";
+import { fetchLocalesDuplicados, type MetodoPagoOption } from "@/features/locales/api";
+import type { LocalDuplicado } from "@/features/locales/lib/nombre";
+import { ApiError } from "@/lib/api";
 import { LocalPickerMap } from "@/features/locales/components/local-picker-map";
-import type { MetodoPagoOption } from "@/features/locales/api";
 import { geocodeAddress, reverseGeocode } from "@/features/locales/lib/geocode";
 import { isBidonEnvase } from "@/features/locales/lib/format";
 import { moneyText, parseMoney } from "@/features/locales/lib/precios";
@@ -63,6 +66,7 @@ type FormState = {
   estadoCertificacion: string | null;
   tipoEnvase: string | null;
   qtyEnvases: string;
+  qtyBaldesVacios: string;
   qtyAzules: string;
   qtyBlancos: string;
   bidonRealText: string;
@@ -98,6 +102,7 @@ const emptyForm = (): FormState => ({
   estadoCertificacion: "pendiente",
   tipoEnvase: null,
   qtyEnvases: "",
+  qtyBaldesVacios: "",
   qtyAzules: "",
   qtyBlancos: "",
   bidonRealText: "",
@@ -134,9 +139,14 @@ export function LocalFormSheet({
   const [rucError, setRucError] = useState<string | null>(null);
   const [pendingFotos, setPendingFotos] = useState<PendingLocalFoto[]>([]);
   const [removedFotoIds, setRemovedFotoIds] = useState<string[]>([]);
+  const [duplicados, setDuplicados] = useState<LocalDuplicado[]>([]);
+  const [dupModalOpen, setDupModalOpen] = useState(false);
 
   const geoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rucTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const nombreTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const nombreCheckId = useRef(0);
+  const lastDupShown = useRef("");
   const direccionRef = useRef("");
   const rucInicial = useRef("");
   const formRef = useRef(form);
@@ -146,11 +156,63 @@ export function LocalFormSheet({
     setForm((prev) => ({ ...prev, ...next }));
   }, []);
 
+  const verificarNombre = useCallback(
+    async (valor: string, mostrarModal: boolean, forzar = false) => {
+      const needle = valor.trim();
+      const id = ++nombreCheckId.current;
+      if (!needle) {
+        lastDupShown.current = "";
+        setDuplicados([]);
+        setDupModalOpen(false);
+        return [];
+      }
+      try {
+        const found = await fetchLocalesDuplicados(needle, local?.id);
+        if (id !== nombreCheckId.current) return found;
+        setDuplicados(found);
+        if (found.length && mostrarModal && (forzar || lastDupShown.current !== needle)) {
+          lastDupShown.current = needle;
+          setDupModalOpen(true);
+        }
+        if (!found.length) {
+          lastDupShown.current = "";
+          setDupModalOpen(false);
+        }
+        return found;
+      } catch {
+        if (id !== nombreCheckId.current) return [];
+        return [];
+      }
+    },
+    [local?.id],
+  );
+
+  const onNombreChange = useCallback(
+    (nombre: string) => {
+      patch({ nombre });
+      lastDupShown.current = "";
+      if (nombreTimer.current) clearTimeout(nombreTimer.current);
+      if (!nombre.trim()) {
+        setDuplicados([]);
+        setDupModalOpen(false);
+        return;
+      }
+      nombreTimer.current = setTimeout(() => {
+        void verificarNombre(nombre, true);
+      }, 650);
+    },
+    [patch, verificarNombre],
+  );
+
   useEffect(() => {
     if (!open) return;
 
     if (geoTimer.current) clearTimeout(geoTimer.current);
     if (rucTimer.current) clearTimeout(rucTimer.current);
+    if (nombreTimer.current) clearTimeout(nombreTimer.current);
+    lastDupShown.current = "";
+    setDuplicados([]);
+    setDupModalOpen(false);
 
     if (!local) {
       const blank = emptyForm();
@@ -189,6 +251,7 @@ export function LocalFormSheet({
       estadoCertificacion: local.estadoCertificacion || "pendiente",
       tipoEnvase: local.tipoEnvase || null,
       qtyEnvases: local.cantidadEnvases != null ? String(local.cantidadEnvases) : "",
+      qtyBaldesVacios: local.cantidadBaldesVacios != null ? String(local.cantidadBaldesVacios) : "",
       qtyAzules: local.cantidadBidonesAzules != null ? String(local.cantidadBidonesAzules) : "",
       qtyBlancos: local.cantidadBidonesBlancos != null ? String(local.cantidadBidonesBlancos) : "",
       bidonRealText: local.bidonReal != null ? String(local.bidonReal) : "",
@@ -217,6 +280,7 @@ export function LocalFormSheet({
     return () => {
       if (geoTimer.current) clearTimeout(geoTimer.current);
       if (rucTimer.current) clearTimeout(rucTimer.current);
+      if (nombreTimer.current) clearTimeout(nombreTimer.current);
     };
   }, []);
 
@@ -357,58 +421,78 @@ export function LocalFormSheet({
       setError("Nombre y dirección son obligatorios");
       return;
     }
+    const found = duplicados.length ? duplicados : await verificarNombre(nombre, true, true);
+    if (found.length) {
+      lastDupShown.current = nombre;
+      setDupModalOpen(true);
+      setError("Ya existe un local con ese nombre");
+      return;
+    }
     if (form.lat == null || form.lng == null) {
       setError("Ubica el local en el mapa (tap o busca la dirección)");
       return;
     }
 
     setError(null);
-    await onSave({
-      nombre,
-      direccion,
-      direccionCert: form.direccionCert.trim(),
-      direccionFiscal: form.direccionFiscal.trim(),
-      direccionComercial: form.direccionComercial.trim(),
-      latitud: form.lat,
-      longitud: form.lng,
-      horarioEntrada: form.horarioEntrada.trim(),
-      asesorBioClim: (lockAsesor ? ownerName : form.asesorBioClim).trim(),
-      telefonoAsesor: form.telefonoAsesor.trim(),
-      encargadoNombre: form.encargadoNombre.trim(),
-      encargadoTelefono: form.encargadoTelefono.trim(),
-      referencia: form.referencia.trim(),
-      ruc: form.ruc.trim(),
-      razonSocial: form.razonSocial.trim(),
-      necesitaCertificacion: form.necesitaCertificacion,
-      estadoCertificacion: form.estadoCertificacion,
-      tipoEnvase: form.tipoEnvase,
-      cantidadEnvases: parseOptionalInt(form.qtyEnvases),
-      cantidadBidonesAzules: isBidonEnvase(form.tipoEnvase)
-        ? parseOptionalInt(form.qtyAzules)
-        : null,
-      cantidadBidonesBlancos: isBidonEnvase(form.tipoEnvase)
-        ? parseOptionalInt(form.qtyBlancos)
-        : null,
-      bidonReal: parseOptionalInt(form.bidonRealText),
-      bidonPasadoPor: parseOptionalInt(form.bidonPasadoText),
-      precioLitro: parseMoney(form.precioLitroText),
-      precioBalde: parseMoney(form.precioBaldeText),
-      precioBalde18: parseMoney(form.precioBaldeText),
-      precioBalde20: parseMoney(form.precioBalde20Text),
-      precioGalonera: parseMoney(form.precioGaloneraText),
-      operadoresVenPrecio: form.operadoresVenPrecio,
-      operadoresVenTelefono: form.operadoresVenTelefono,
-      prioridad: form.prioridad,
-      restringido: canRestrict ? form.restringido : false,
-      metodosPagoIds: form.metodosPagoIds,
-      pendingFotos,
-      removedFotoIds,
-    });
+    try {
+      await onSave({
+        nombre,
+        direccion,
+        direccionCert: form.direccionCert.trim(),
+        direccionFiscal: form.direccionFiscal.trim(),
+        direccionComercial: form.direccionComercial.trim(),
+        latitud: form.lat,
+        longitud: form.lng,
+        horarioEntrada: form.horarioEntrada.trim(),
+        asesorBioClim: (lockAsesor ? ownerName : form.asesorBioClim).trim(),
+        telefonoAsesor: form.telefonoAsesor.trim(),
+        encargadoNombre: form.encargadoNombre.trim(),
+        encargadoTelefono: form.encargadoTelefono.trim(),
+        referencia: form.referencia.trim(),
+        ruc: form.ruc.trim(),
+        razonSocial: form.razonSocial.trim(),
+        necesitaCertificacion: form.necesitaCertificacion,
+        estadoCertificacion: form.estadoCertificacion,
+        tipoEnvase: form.tipoEnvase,
+        cantidadEnvases: parseOptionalInt(form.qtyEnvases),
+        cantidadBaldesVacios: parseOptionalInt(form.qtyBaldesVacios),
+        cantidadBidonesAzules: isBidonEnvase(form.tipoEnvase)
+          ? parseOptionalInt(form.qtyAzules)
+          : null,
+        cantidadBidonesBlancos: isBidonEnvase(form.tipoEnvase)
+          ? parseOptionalInt(form.qtyBlancos)
+          : null,
+        bidonReal: parseOptionalInt(form.bidonRealText),
+        bidonPasadoPor: parseOptionalInt(form.bidonPasadoText),
+        precioLitro: parseMoney(form.precioLitroText),
+        precioBalde: parseMoney(form.precioBaldeText),
+        precioBalde18: parseMoney(form.precioBaldeText),
+        precioBalde20: parseMoney(form.precioBalde20Text),
+        precioGalonera: parseMoney(form.precioGaloneraText),
+        operadoresVenPrecio: form.operadoresVenPrecio,
+        operadoresVenTelefono: form.operadoresVenTelefono,
+        prioridad: form.prioridad,
+        restringido: canRestrict ? form.restringido : false,
+        metodosPagoIds: form.metodosPagoIds,
+        pendingFotos,
+        removedFotoIds,
+      });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        const again = await verificarNombre(nombre, true, true);
+        setDuplicados(again.length ? again : duplicados);
+        setDupModalOpen(true);
+        setError("Ya existe un local con ese nombre");
+        return;
+      }
+      throw err;
+    }
   };
 
   if (!open) return null;
 
   return (
+    <>
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <Pressable style={styles.dismiss} onPress={onClose} />
@@ -432,9 +516,14 @@ export function LocalFormSheet({
                 <FieldLabel>Nombre *</FieldLabel>
                 <TextField
                   value={form.nombre}
-                  onChangeText={(nombre) => patch({ nombre })}
+                  onChangeText={onNombreChange}
+                  onBlur={() => void verificarNombre(form.nombre, true)}
+                  error={duplicados.length > 0}
                   placeholder="Local…"
                 />
+                {duplicados.length > 0 ? (
+                  <Text style={styles.dupHint}>Ese nombre ya está registrado</Text>
+                ) : null}
               </View>
               <View style={styles.half}>
                 <FieldLabel>RUC</FieldLabel>
@@ -654,6 +743,7 @@ export function LocalFormSheet({
               value={{
                 tipoEnvase: form.tipoEnvase,
                 qtyEnvases: form.qtyEnvases,
+                qtyBaldesVacios: form.qtyBaldesVacios,
                 qtyAzules: form.qtyAzules,
                 qtyBlancos: form.qtyBlancos,
                 bidonRealText: form.bidonRealText,
@@ -760,6 +850,7 @@ export function LocalFormSheet({
                   label={local ? "Guardar cambios" : "Crear local"}
                   onPress={() => void submit()}
                   loading={saving}
+                  disabled={duplicados.length > 0}
                 />
               </View>
               <View style={styles.half}>
@@ -770,6 +861,13 @@ export function LocalFormSheet({
         </View>
       </View>
     </Modal>
+    <LocalNombreDuplicadoModal
+      open={dupModalOpen}
+      nombre={form.nombre}
+      items={duplicados}
+      onClose={() => setDupModalOpen(false)}
+    />
+    </>
   );
 }
 
@@ -860,6 +958,11 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "700",
     marginTop: -3,
+  },
+  dupHint: {
+    color: theme.colors.danger,
+    fontSize: 10,
+    fontWeight: "700",
   },
   mapBlock: { gap: 4 },
   mapHead: {

@@ -142,6 +142,12 @@ export async function buildHojaRutaHtml(
   .box th { background: #dcdcdc; text-align: center; font-size: 8px; }
   .resumen td { font-size: 9px; font-weight: bold; }
   .vuelto { color: #1B5E20; font-size: 11px; }
+  .pagos { page-break-before: always; padding-top: 4mm; }
+  .pagos h2 { font-size: 13px; margin: 0 0 3mm; }
+  .pagos-grid { display: flex; flex-wrap: wrap; gap: 4mm; }
+  .pagos figure { margin: 0; width: 86mm; }
+  .pagos img { width: 86mm; height: 52mm; object-fit: cover; border: 0.2mm solid #000; }
+  .pagos figcaption { font-size: 8px; margin-top: 1mm; }
 </style>
 </head>
 <body>
@@ -202,6 +208,26 @@ export async function buildHojaRutaHtml(
       </td>
     </tr>
   </table>
+  ${pagosHtml(data)}
 </body>
 </html>`;
+}
+
+function pagosHtml(data: HojaRutaPayloadData) {
+  const pagos = Array.isArray(data.pagos) ? data.pagos.filter((item) => item.uri) : [];
+  if (!pagos.length) return "";
+  const cards = pagos
+    .map(
+      (pago) => `
+      <figure>
+        <img src="${esc(pago.uri)}" alt="${esc(pago.localNombre)}" />
+        <figcaption>${esc(pago.localNombre)}</figcaption>
+      </figure>`,
+    )
+    .join("");
+  return `
+  <section class="pagos">
+    <h2>Pagos realizados</h2>
+    <div class="pagos-grid">${cards}</div>
+  </section>`;
 }

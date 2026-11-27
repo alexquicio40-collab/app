@@ -30,6 +30,8 @@ export type FinalizarRutaInput = {
   fotoGuia: PendingFoto | null;
   fotoMercaderia: PendingFoto | null;
   fotoPago: PendingFoto | null;
+  fotosPago: PendingFoto[];
+  numeroGuiaRetiro: string;
   firma: string;
 };
 
@@ -41,6 +43,7 @@ export type FinalizarFieldErrors = Partial<
     | "fotoGuia"
     | "fotoMercaderia"
     | "fotoPago"
+    | "numeroGuiaRetiro"
     | "observaciones"
     | "form",
     string

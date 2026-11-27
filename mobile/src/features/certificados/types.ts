@@ -39,6 +39,7 @@ export type CertificadoHistorial = {
   rutaFechaCompletada: string | null;
   conductorNombre: string;
   codigoRegistro: string;
+  numeroGuia: string;
 };
 
 export type PendientesFilters = {

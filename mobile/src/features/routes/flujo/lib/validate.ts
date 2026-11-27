@@ -32,6 +32,7 @@ export function hasAnyFinalizacionField(config: FinalizacionConfig) {
 export function validateFinalizarRuta(
   input: FinalizarRutaInput,
   config: FinalizacionConfig,
+  opts?: { requiereNumeroGuia?: boolean },
 ): { ok: boolean; errors: FinalizarFieldErrors; missing: string[] } {
   const errors: FinalizarFieldErrors = {};
   const missing: string[] = [];
@@ -59,6 +60,10 @@ export function validateFinalizarRuta(
     errors.fotoGuia = "Foto de la guía requerida";
     missing.push("Foto de la Guía");
   }
+  if (opts?.requiereNumeroGuia && !input.numeroGuiaRetiro.trim()) {
+    errors.numeroGuiaRetiro = "Ingresa el número de guía de retiro";
+    missing.push("N.° de guía de retiro");
+  }
   if (config.requiereFotoMercaderia && !input.fotoMercaderia) {
     errors.fotoMercaderia = "Foto de mercadería requerida";
     missing.push("Foto de la Mercadería");
@@ -74,7 +79,9 @@ export function validateFinalizarRuta(
   if (input.fotoMercaderia && estimateTooBig(input.fotoMercaderia.uri)) {
     errors.fotoMercaderia = "Máximo 1 GB";
   }
-  if (input.fotoPago && estimateTooBig(input.fotoPago.uri)) {
+  if (input.fotosPago.some((foto) => estimateTooBig(foto.uri))) {
+    errors.fotoPago = "Máximo 1 GB";
+  } else if (input.fotoPago && estimateTooBig(input.fotoPago.uri)) {
     errors.fotoPago = "Máximo 1 GB";
   }
 

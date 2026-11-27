@@ -113,6 +113,7 @@ export function parseHistorial(row: UnknownRecord): CertificadoHistorial | null 
     rutaFechaCompletada: text(row.ruta_fecha_completada) || null,
     conductorNombre: text(row.conductor_nombre),
     codigoRegistro: text(row.codigo_registro),
+    numeroGuia: text(row.numero_guia, row.numeroGuia),
   };
 }
 

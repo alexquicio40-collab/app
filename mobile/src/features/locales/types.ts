@@ -39,6 +39,7 @@ export type LocalItem = {
   activo: boolean;
   tipoEnvase: string;
   cantidadEnvases: number | null;
+  cantidadBaldesVacios: number | null;
   cantidadBidonesAzules: number | null;
   cantidadBidonesBlancos: number | null;
   bidonReal: number | null;
@@ -78,6 +79,7 @@ export type LocalFormInput = {
   estadoCertificacion?: string | null;
   tipoEnvase?: string | null;
   cantidadEnvases?: number | null;
+  cantidadBaldesVacios?: number | null;
   cantidadBidonesAzules?: number | null;
   cantidadBidonesBlancos?: number | null;
   bidonReal?: number | null;
@@ -88,7 +90,6 @@ export type LocalFormInput = {
   precioBalde20?: number | null;
   precioGalonera?: number | null;
   operadoresVenPrecio?: boolean;
-  force?: boolean;
   operadoresVenTelefono?: boolean;
   metodosPagoIds?: number[];
   prioridad?: "alta" | "media" | "baja";

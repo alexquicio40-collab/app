@@ -36,6 +36,10 @@ export type RouteItem = {
   fotoGuia: string | null;
   fotoMercaderia: string | null;
   fotoPago: string | null;
+  fotosPago: string[];
+  numeroGuiaRetiro: string;
+  necesitaCertificacion: boolean;
+  cantidadBaldesVaciosLocal: number | null;
   encargadoNombre: string;
   encargadoTelefono: string;
   horarioEntrada: string;

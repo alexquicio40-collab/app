@@ -41,6 +41,8 @@ export function CertificadoHistorialDetailSheet({
               contentContainerStyle={styles.body}
               showsVerticalScrollIndicator={false}
             >
+              <Pair label="Código" value={item.codigoRegistro || "—"} />
+              <Pair label="N.° guía de retiro" value={item.numeroGuia || "—"} />
               <Pair label="Dirección" value={item.localDireccion || "—"} />
               <Pair label="RUC" value={item.localRuc || "—"} />
               <Pair label="Razón social" value={item.localRazonSocial || "—"} />

@@ -2,6 +2,10 @@ export type LocalOption = {
   id: string;
   nombre: string;
   direccion: string;
+  cantidadBaldesVacios?: number | null;
+  precioLitro?: number | null;
+  precioBalde18?: number | null;
+  precioGalonera?: number | null;
 };
 
 export type LocalVisitaForm = {
@@ -37,6 +41,12 @@ export type HojaRutaGastoData = {
   monto: number;
 };
 
+export type HojaPagoFoto = {
+  id: string;
+  localNombre: string;
+  uri: string;
+};
+
 export type HojaRutaPayloadData = {
   chofer: string;
   operadorAcompanante: string;
@@ -45,6 +55,7 @@ export type HojaRutaPayloadData = {
   caja: number;
   filas: HojaRutaFilaData[];
   gastos: HojaRutaGastoData[];
+  pagos?: HojaPagoFoto[];
 };
 
 export type CreateHojaRutaInput = {

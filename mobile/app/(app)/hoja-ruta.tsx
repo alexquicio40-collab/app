@@ -5,6 +5,7 @@ import { HojaGastosSection } from "@/features/hoja-ruta/components/hoja-gastos-s
 import { HojaHeaderCard } from "@/features/hoja-ruta/components/hoja-header-card";
 import { HojaLocalPicker } from "@/features/hoja-ruta/components/hoja-local-picker";
 import { HojaLocalRow } from "@/features/hoja-ruta/components/hoja-local-row";
+import { HojaPagosSection } from "@/features/hoja-ruta/components/hoja-pagos-section";
 import { HojaRutaTabs } from "@/features/hoja-ruta/components/hoja-ruta-tabs";
 import { useHistorialHr } from "@/features/hoja-ruta/hooks-historial";
 import { useHojaRutaScreen } from "@/features/hoja-ruta/hooks";
@@ -165,6 +166,8 @@ function NuevaPanel({
           onChange={screen.patchGasto}
           onRemove={screen.removeGasto}
         />
+
+        <HojaPagosSection pagos={screen.pagos} />
 
         <HojaCierreSection
           caja={screen.caja}

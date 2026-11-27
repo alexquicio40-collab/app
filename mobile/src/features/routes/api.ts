@@ -46,6 +46,30 @@ function num(...values: unknown[]) {
   return null;
 }
 
+function bool(value: unknown) {
+  return value === 1 || value === true || value === "1" || value === "true";
+}
+
+function parseFotosPago(raw: unknown, fallback?: unknown): string[] {
+  const out: string[] = [];
+  const push = (value: unknown) => {
+    const next = text(value);
+    if (next && !out.includes(next)) out.push(next);
+  };
+  if (Array.isArray(raw)) raw.forEach(push);
+  else if (typeof raw === "string" && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      if (Array.isArray(parsed)) parsed.forEach(push);
+      else push(raw);
+    } catch {
+      push(raw);
+    }
+  }
+  push(fallback);
+  return out;
+}
+
 function parseMetodos(raw: unknown): RouteMetodoPago[] {
   if (!Array.isArray(raw)) return [];
   const out: RouteMetodoPago[] = [];
@@ -111,6 +135,10 @@ function parseRoute(row: UnknownRecord): RouteItem | null {
     fotoGuia: text(row.foto_guia) || null,
     fotoMercaderia: text(row.foto_mercaderia) || null,
     fotoPago: text(row.foto_pago) || null,
+    fotosPago: parseFotosPago(row.fotos_pago, row.foto_pago),
+    numeroGuiaRetiro: text(row.numero_guia_retiro),
+    necesitaCertificacion: bool(row.necesita_certificacion),
+    cantidadBaldesVaciosLocal: num(row.local_cantidad_baldes_vacios),
     encargadoNombre: text(
       row.encargado_tienda,
       row.encargado_nombre,
@@ -417,6 +445,9 @@ export function withResolvedMedia(route: RouteItem): RouteItem {
     fotoGuia: resolveMediaUrl(route.fotoGuia),
     fotoMercaderia: resolveMediaUrl(route.fotoMercaderia),
     fotoPago: resolveMediaUrl(route.fotoPago),
+    fotosPago: route.fotosPago
+      .map((item) => resolveMediaUrl(item))
+      .filter((item): item is string => Boolean(item)),
   };
 }
 
