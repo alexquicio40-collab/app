@@ -40,6 +40,8 @@ export type LocalItem = {
   tipoEnvase: string;
   cantidadEnvases: number | null;
   cantidadBaldesVacios: number | null;
+  cantidadBaldesVacios18: number | null;
+  cantidadBaldesVacios20: number | null;
   cantidadBidonesAzules: number | null;
   cantidadBidonesBlancos: number | null;
   bidonReal: number | null;
@@ -80,6 +82,8 @@ export type LocalFormInput = {
   tipoEnvase?: string | null;
   cantidadEnvases?: number | null;
   cantidadBaldesVacios?: number | null;
+  cantidadBaldesVacios18?: number | null;
+  cantidadBaldesVacios20?: number | null;
   cantidadBidonesAzules?: number | null;
   cantidadBidonesBlancos?: number | null;
   bidonReal?: number | null;

@@ -6,6 +6,7 @@ import {
   fetchUserPlaca,
 } from "@/features/hoja-ruta/api";
 import { computeTotales, parseNum, toFilaData, toGastoData } from "@/features/hoja-ruta/lib/calc";
+import { embedPagoFotos } from "@/features/hoja-ruta/lib/embed-pagos";
 import { newKey, todayIso } from "@/features/hoja-ruta/lib/format";
 import { buildHojaRutaHtml, HOJA_PDF_PAGE } from "@/features/hoja-ruta/lib/pdf";
 import type {
@@ -224,6 +225,9 @@ export function useHojaRutaScreen() {
     setError(null);
     try {
       const cajaNum = parseNum(caja);
+      const fotos = await fetchPagosDelDia(fecha).catch(() => pagos);
+      setPagos(fotos);
+      const pagosPdf = await embedPagoFotos(fotos);
       const payloadData = {
         chofer: user.name,
         operadorAcompanante: acompanante.trim(),
@@ -232,7 +236,7 @@ export function useHojaRutaScreen() {
         caja: cajaNum,
         filas: filas.map(toFilaData),
         gastos: gastos.map(toGastoData),
-        pagos,
+        pagos: pagosPdf,
       };
 
       try {

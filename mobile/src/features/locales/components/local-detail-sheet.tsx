@@ -1,5 +1,5 @@
 import { certLabel, formatEnvaseSummary, mapsDirectionsUrl } from "@/features/locales/lib/format";
-import { canSeePrecios, formatPrecios } from "@/features/locales/lib/precios";
+import { canSeePrecios, formatBaldesVacios, formatPrecios } from "@/features/locales/lib/precios";
 import type { LocalItem } from "@/features/locales/types";
 import { theme } from "@/lib/theme";
 import { useContentBottomPad } from "@/ui/use-content-bottom-pad";
@@ -166,6 +166,8 @@ export function LocalDetailSheet({
                   label={local.operadoresVenPrecio ? "Precios · visible operador" : "Precios · oculto operador"}
                   value={formatPrecios(local)}
                 />
+              ) : formatBaldesVacios(local) ? (
+                <Pair label="Baldes vacíos" value={formatBaldesVacios(local)} />
               ) : null}
               <Pair
                 label="Frecuencias"

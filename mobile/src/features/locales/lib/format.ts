@@ -35,19 +35,13 @@ export function envaseLabel(tipo: string | null | undefined) {
 export function formatEnvaseSummary(local: {
   tipoEnvase?: string | null;
   cantidadEnvases?: number | null;
-  cantidadBaldesVacios?: number | null;
   cantidadBidonesAzules?: number | null;
   cantidadBidonesBlancos?: number | null;
   bidonReal?: number | null;
   bidonPasadoPor?: number | null;
 }) {
   const tienePersonalizado = local.bidonReal != null || local.bidonPasadoPor != null;
-  if (
-    !local.tipoEnvase &&
-    local.cantidadEnvases == null &&
-    local.cantidadBaldesVacios == null &&
-    !tienePersonalizado
-  ) {
+  if (!local.tipoEnvase && local.cantidadEnvases == null && !tienePersonalizado) {
     return "No especificado";
   }
 
@@ -55,9 +49,6 @@ export function formatEnvaseSummary(local: {
     `Tipo: ${envaseLabel(local.tipoEnvase)}`,
     `Cantidad: ${local.cantidadEnvases ?? "—"}`,
   ];
-  if (local.cantidadBaldesVacios != null) {
-    parts.push(`Baldes vacíos: ${local.cantidadBaldesVacios}`);
-  }
 
   if (isBidonEnvase(local.tipoEnvase)) {
     parts.push(

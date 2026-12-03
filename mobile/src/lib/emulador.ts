@@ -99,6 +99,8 @@ function localDemo(
     tipoEnvase: "",
     cantidadEnvases: null,
     cantidadBaldesVacios: null,
+    cantidadBaldesVacios18: null,
+    cantidadBaldesVacios20: null,
     cantidadBidonesAzules: null,
     cantidadBidonesBlancos: null,
     bidonReal: null,

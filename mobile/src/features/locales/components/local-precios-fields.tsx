@@ -7,6 +7,8 @@ export type PreciosFormValues = {
   precioBaldeText: string;
   precioBalde20Text: string;
   precioGaloneraText: string;
+  qtyBaldesVacios18: string;
+  qtyBaldesVacios20: string;
   operadoresVenPrecio: boolean;
 };
 
@@ -36,18 +38,23 @@ export function LocalPreciosFields({ value, onChange }: LocalPreciosFieldsProps)
         />
       </FieldRow>
 
-      <FieldRow>
-        <MoneyField
-          label="Balde 18 L"
-          value={value.precioBaldeText}
-          onChange={(precioBaldeText) => onChange({ precioBaldeText })}
+      <Text style={styles.subtitle}>Baldes vacíos</Text>
+      <View style={styles.sizes}>
+        <BaldeSizeCard
+          title="Baldes vacíos de 18 litros"
+          qty={value.qtyBaldesVacios18}
+          price={value.precioBaldeText}
+          onQty={(qtyBaldesVacios18) => onChange({ qtyBaldesVacios18 })}
+          onPrice={(precioBaldeText) => onChange({ precioBaldeText })}
         />
-        <MoneyField
-          label="Balde 20 L"
-          value={value.precioBalde20Text}
-          onChange={(precioBalde20Text) => onChange({ precioBalde20Text })}
+        <BaldeSizeCard
+          title="Baldes vacíos de 20 litros"
+          qty={value.qtyBaldesVacios20}
+          price={value.precioBalde20Text}
+          onQty={(qtyBaldesVacios20) => onChange({ qtyBaldesVacios20 })}
+          onPrice={(precioBalde20Text) => onChange({ precioBalde20Text })}
         />
-      </FieldRow>
+      </View>
 
       <Pressable
         onPress={() => onChange({ operadoresVenPrecio: !value.operadoresVenPrecio })}
@@ -58,6 +65,38 @@ export function LocalPreciosFields({ value, onChange }: LocalPreciosFieldsProps)
           {value.operadoresVenPrecio ? "Operadores ven precios" : "Operadores no ven precios"}
         </Text>
       </Pressable>
+    </View>
+  );
+}
+
+function BaldeSizeCard({
+  title,
+  qty,
+  price,
+  onQty,
+  onPrice,
+}: {
+  title: string;
+  qty: string;
+  price: string;
+  onQty: (next: string) => void;
+  onPrice: (next: string) => void;
+}) {
+  return (
+    <View style={styles.sizeCard}>
+      <Text style={styles.sizeTitle}>{title}</Text>
+      <FieldRow>
+        <View style={styles.field}>
+          <FieldLabel>Cantidad</FieldLabel>
+          <TextField
+            value={qty}
+            onChangeText={onQty}
+            placeholder="Ej: 4"
+            keyboardType="number-pad"
+          />
+        </View>
+        <MoneyField label="Precio (S/)" value={price} onChange={onPrice} />
+      </FieldRow>
     </View>
   );
 }
@@ -107,6 +146,26 @@ const styles = StyleSheet.create({
     color: theme.colors.muted,
     fontSize: 10,
     fontWeight: "800",
+  },
+  subtitle: {
+    color: theme.colors.ink,
+    fontSize: 11,
+    fontWeight: "800",
+    marginTop: 4,
+  },
+  sizes: { gap: 8 },
+  sizeCard: {
+    gap: 6,
+    padding: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: theme.colors.line,
+    backgroundColor: theme.colors.surface,
+  },
+  sizeTitle: {
+    color: theme.colors.ink,
+    fontSize: 11,
+    fontWeight: "700",
   },
   field: { flex: 1, minWidth: 0, gap: 3 },
   toggle: {

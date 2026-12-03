@@ -113,9 +113,25 @@ function parsePagoFoto(row: UnknownRecord): HojaPagoFoto | null {
   if (!uri) return null;
   return {
     id: text(row.id) || uri,
-    localNombre: text(row.localNombre, row.local_nombre) || "Local",
+    localNombre: text(row.localNombre, row.local_nombre, row.descripcion) || "Local",
     uri: resolvePagoUri(uri),
   };
+}
+
+function parsePagosLista(raw: unknown): HojaPagoFoto[] {
+  let data = raw;
+  if (typeof raw === "string") {
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(data)) return [];
+  return data
+    .filter(isRecord)
+    .map(parsePagoFoto)
+    .filter((item): item is HojaPagoFoto => Boolean(item));
 }
 
 function parsePayloadData(raw: unknown, createdAt?: string | null): HojaRutaPayloadData | null {
@@ -130,9 +146,7 @@ function parsePayloadData(raw: unknown, createdAt?: string | null): HojaRutaPayl
   if (!isRecord(data)) return null;
   const filas = Array.isArray(data.filas) ? data.filas.filter(isRecord).map(parseFilaData) : [];
   const gastos = Array.isArray(data.gastos) ? data.gastos.filter(isRecord).map(parseGastoData) : [];
-  const pagos = Array.isArray(data.pagos)
-    ? data.pagos.filter(isRecord).map(parsePagoFoto).filter((item): item is HojaPagoFoto => Boolean(item))
-    : [];
+  const pagos = parsePagosLista(data.pagos);
   return {
     chofer: text(data.chofer),
     operadorAcompanante: text(data.operadorAcompanante, data.operador_acompanante),
@@ -247,9 +261,21 @@ export async function fetchHojaRutaById(id: string): Promise<HojaHistorialDetail
   if (!row) throw new Error("No se pudo obtener el detalle");
   const resumen = parseResumen(row);
   if (!resumen) throw new Error("Hoja no encontrada");
+  const data = parsePayloadData(row.data, text(row.created_at) || null);
+  const extras = parsePagosLista(row.comprobantes_pago);
+  if (data && extras.length && !(data.pagos && data.pagos.length)) {
+    data.pagos = extras;
+  } else if (data && extras.length) {
+    const seen = new Set(data.pagos.map((item) => item.uri));
+    for (const extra of extras) {
+      if (seen.has(extra.uri)) continue;
+      seen.add(extra.uri);
+      data.pagos.push(extra);
+    }
+  }
   return {
     ...resumen,
-    data: parsePayloadData(row.data, text(row.created_at) || null),
+    data,
   };
 }
 

@@ -1,6 +1,6 @@
 import { api, apiOnline, apiUpload, getApiBaseUrl } from "@/lib/api";
 import { readJsonFile, writeJsonFile } from "@/lib/offline/storage";
-import { parseMoney } from "./lib/precios";
+import { parseBaldesVacios, parseMoney } from "./lib/precios";
 import { normalizePrioridad } from "./lib/prioridad";
 import type { LocalDuplicado } from "./lib/nombre";
 import type { LocalFormInput, LocalFoto, LocalItem, PendingLocalFoto } from "./types";
@@ -117,7 +117,7 @@ export function parseLocalList(row: UnknownRecord): LocalItem | null {
     activo: row.activo == null ? true : bool(row.activo),
     tipoEnvase: "",
     cantidadEnvases: num(row.cantidad_envases),
-    cantidadBaldesVacios: num(row.cantidad_baldes_vacios),
+    ...parseBaldesVacios(row),
     cantidadBidonesAzules: null,
     cantidadBidonesBlancos: null,
     bidonReal: null,
@@ -172,7 +172,7 @@ export function parseLocal(
     activo: row.activo == null ? true : bool(row.activo),
     tipoEnvase: text(row.tipo_envase),
     cantidadEnvases: num(row.cantidad_envases),
-    cantidadBaldesVacios: num(row.cantidad_baldes_vacios),
+    ...parseBaldesVacios(row),
     cantidadBidonesAzules: num(row.cantidad_bidones_azules),
     cantidadBidonesBlancos: num(row.cantidad_bidones_blancos),
     bidonReal: num(row.bidon_real),
@@ -219,7 +219,12 @@ function toBody(input: LocalFormInput) {
       : null,
     tipo_envase: input.tipoEnvase || null,
     cantidad_envases: input.cantidadEnvases ?? null,
-    cantidad_baldes_vacios: input.cantidadBaldesVacios ?? null,
+    cantidad_baldes_vacios_18: input.cantidadBaldesVacios18 ?? null,
+    cantidad_baldes_vacios_20: input.cantidadBaldesVacios20 ?? null,
+    cantidad_baldes_vacios: parseBaldesVacios({
+      cantidad_baldes_vacios_18: input.cantidadBaldesVacios18,
+      cantidad_baldes_vacios_20: input.cantidadBaldesVacios20,
+    }).cantidadBaldesVacios,
     cantidad_bidones_azules: input.cantidadBidonesAzules ?? null,
     cantidad_bidones_blancos: input.cantidadBidonesBlancos ?? null,
     bidon_real: input.bidonReal ?? null,
@@ -408,7 +413,7 @@ export async function fetchLocalesLite(opts?: {
         nombre: text(row.nombre, row.local_nombre) || `Local ${id}`,
         direccion: text(row.direccion, row.local_direccion),
         asesorBioClim: text(row.asesor_bio_clim),
-        cantidadBaldesVacios: num(row.cantidad_baldes_vacios),
+        cantidadBaldesVacios: parseBaldesVacios(row).cantidadBaldesVacios,
         precioLitro: parseMoney(row.precio_litro ?? row.precioLitro),
         precioBalde18: parseMoney(
           row.precio_balde_18 ?? row.precioBalde18 ?? row.precio_balde ?? row.precioBalde,

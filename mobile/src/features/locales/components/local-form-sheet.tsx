@@ -66,7 +66,8 @@ type FormState = {
   estadoCertificacion: string | null;
   tipoEnvase: string | null;
   qtyEnvases: string;
-  qtyBaldesVacios: string;
+  qtyBaldesVacios18: string;
+  qtyBaldesVacios20: string;
   qtyAzules: string;
   qtyBlancos: string;
   bidonRealText: string;
@@ -102,7 +103,8 @@ const emptyForm = (): FormState => ({
   estadoCertificacion: "pendiente",
   tipoEnvase: null,
   qtyEnvases: "",
-  qtyBaldesVacios: "",
+  qtyBaldesVacios18: "",
+  qtyBaldesVacios20: "",
   qtyAzules: "",
   qtyBlancos: "",
   bidonRealText: "",
@@ -251,7 +253,8 @@ export function LocalFormSheet({
       estadoCertificacion: local.estadoCertificacion || "pendiente",
       tipoEnvase: local.tipoEnvase || null,
       qtyEnvases: local.cantidadEnvases != null ? String(local.cantidadEnvases) : "",
-      qtyBaldesVacios: local.cantidadBaldesVacios != null ? String(local.cantidadBaldesVacios) : "",
+      qtyBaldesVacios18: local.cantidadBaldesVacios18 != null ? String(local.cantidadBaldesVacios18) : "",
+      qtyBaldesVacios20: local.cantidadBaldesVacios20 != null ? String(local.cantidadBaldesVacios20) : "",
       qtyAzules: local.cantidadBidonesAzules != null ? String(local.cantidadBidonesAzules) : "",
       qtyBlancos: local.cantidadBidonesBlancos != null ? String(local.cantidadBidonesBlancos) : "",
       bidonRealText: local.bidonReal != null ? String(local.bidonReal) : "",
@@ -455,7 +458,8 @@ export function LocalFormSheet({
         estadoCertificacion: form.estadoCertificacion,
         tipoEnvase: form.tipoEnvase,
         cantidadEnvases: parseOptionalInt(form.qtyEnvases),
-        cantidadBaldesVacios: parseOptionalInt(form.qtyBaldesVacios),
+        cantidadBaldesVacios18: parseOptionalInt(form.qtyBaldesVacios18),
+        cantidadBaldesVacios20: parseOptionalInt(form.qtyBaldesVacios20),
         cantidadBidonesAzules: isBidonEnvase(form.tipoEnvase)
           ? parseOptionalInt(form.qtyAzules)
           : null,
@@ -743,7 +747,6 @@ export function LocalFormSheet({
               value={{
                 tipoEnvase: form.tipoEnvase,
                 qtyEnvases: form.qtyEnvases,
-                qtyBaldesVacios: form.qtyBaldesVacios,
                 qtyAzules: form.qtyAzules,
                 qtyBlancos: form.qtyBlancos,
                 bidonRealText: form.bidonRealText,
@@ -758,6 +761,8 @@ export function LocalFormSheet({
                 precioBaldeText: form.precioBaldeText,
                 precioBalde20Text: form.precioBalde20Text,
                 precioGaloneraText: form.precioGaloneraText,
+                qtyBaldesVacios18: form.qtyBaldesVacios18,
+                qtyBaldesVacios20: form.qtyBaldesVacios20,
                 operadoresVenPrecio: form.operadoresVenPrecio,
               }}
               onChange={patch}

@@ -1,7 +1,7 @@
 import { LocalPortada } from "@/features/locales/components/local-portada";
 import { ActionIconButton, RouteActionBar, TrashIcon } from "@/features/routes/components/route-action-bar";
 import { certLabel, certTone } from "@/features/locales/lib/format";
-import { canSeePrecios, formatPrecios } from "@/features/locales/lib/precios";
+import { canSeePrecios, formatBaldesVacios, formatPrecios } from "@/features/locales/lib/precios";
 import { prioridadMeta } from "@/features/locales/lib/prioridad";
 import type { LocalItem } from "@/features/locales/types";
 import { theme } from "@/lib/theme";
@@ -80,9 +80,13 @@ function LocalCardView({
         </Text>
 
         {canSeePrecios(local, canManage) ? (
-          <Text style={styles.price} numberOfLines={1}>
+          <Text style={styles.price} numberOfLines={2}>
             {formatPrecios(local)}
             {canManage && !local.operadoresVenPrecio ? " · oculto" : ""}
+          </Text>
+        ) : formatBaldesVacios(local) ? (
+          <Text style={styles.meta} numberOfLines={1}>
+            Baldes vacíos: {formatBaldesVacios(local)}
           </Text>
         ) : null}
         </View>

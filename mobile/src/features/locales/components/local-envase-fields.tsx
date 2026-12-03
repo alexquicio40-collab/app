@@ -11,7 +11,6 @@ import { StyleSheet, Text, View } from "react-native";
 export type EnvaseFormValues = {
   tipoEnvase: string | null;
   qtyEnvases: string;
-  qtyBaldesVacios: string;
   qtyAzules: string;
   qtyBlancos: string;
   bidonRealText: string;
@@ -64,16 +63,6 @@ export function LocalEnvaseFields({ value, onChange }: LocalEnvaseFieldsProps) {
           />
         </View>
       </FieldRow>
-
-      <View style={styles.half}>
-        <FieldLabel>Baldes vacíos</FieldLabel>
-        <TextField
-          value={value.qtyBaldesVacios}
-          onChangeText={(qtyBaldesVacios) => onChange({ qtyBaldesVacios })}
-          placeholder="Ej: 4"
-          keyboardType="number-pad"
-        />
-      </View>
 
       {isBidon ? (
         <FieldRow>

@@ -4,6 +4,7 @@ import {
   fetchHojasRuta,
   peekHojasRuta,
 } from "@/features/hoja-ruta/api";
+import { embedPagoFotos } from "@/features/hoja-ruta/lib/embed-pagos";
 import { formatFechaPdf, formatMoney } from "@/features/hoja-ruta/lib/format";
 import { buildHojaRutaHtml, HOJA_PDF_PAGE } from "@/features/hoja-ruta/lib/pdf";
 import type {
@@ -161,6 +162,7 @@ export function useHistorialHr(enabled: boolean) {
       const payload = {
         ...detail.data,
         fecha: detail.fecha ?? detail.data.fecha,
+        pagos: await embedPagoFotos(detail.data.pagos ?? []),
       };
       const totales = totalesFromDetail({ ...detail, data: payload });
       const html = await buildHojaRutaHtml(payload, totales);
